@@ -167,15 +167,24 @@
             #m-cover { height: 120px !important; }
         }
 
-        /* 統一封面展示 */
-        .books-row { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:18px; height:auto; padding:12px 5px 8px; overflow:visible; cursor:default; align-items:end; }
-        .book { width:100%; aspect-ratio:2/3; height:auto; isolation:isolate; background-color:#241b16; }
-        .book:hover { transform:translateY(-5px); }
-        .book-cover { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#211a16; pointer-events:none; }
-        .book.has-cover .spine-text { display:none; }
-        .book .spine-text { writing-mode:horizontal-tb; padding:12px; max-height:none; word-break:normal; }
+        /* 精品藏書展示 */
+        :root { --gold-bright:#d5b57c; --gold-text:#e5cda3; }
+        body { background:radial-gradient(ellipse at top,#352a23 0%,#1b1715 55%,#141211 100%); color:#e9dfd1; }
+        h1 { font-weight:400; letter-spacing:7px; text-shadow:none; margin:52px 0 44px; }
+        .year-label { border-bottom:1px solid #806747; margin:36px 0 22px; padding-bottom:12px; }
+        .shelf { background:linear-gradient(110deg,#29211d,#211b18 60%,#30251e); border:1px solid #594332; border-radius:5px; padding:0 22px; box-shadow:inset 0 3px 18px #0005,0 12px 30px #0003; margin-bottom:44px; }
+        .books-row { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:0 20px; height:auto; padding:0; overflow:visible; cursor:default; align-items:stretch; }
+        .book { display:flex; flex-direction:column; justify-content:flex-end; align-items:center; width:100%; min-width:0; background:none; box-shadow:none; border-radius:0; overflow:visible; padding:24px 0 15px; border-bottom:7px solid #725039; box-sizing:border-box; position:relative; }
+        .book::after { content:''; position:absolute; bottom:-7px; left:-10px; right:-10px; height:7px; background:linear-gradient(#98714d,#503522); box-shadow:0 4px 6px #0006; pointer-events:none; }
+        .book:hover { transform:none; filter:none; }
+        .cover-stage { width:100%; height:190px; display:flex; align-items:flex-end; justify-content:center; }
+        .book-cover { display:block; width:auto; height:auto; max-width:100%; max-height:100%; border-radius:2px 4px 4px 2px; box-shadow:3px 5px 10px #0008; transition:transform .25s,box-shadow .25s; }
+        .book:hover .book-cover { transform:translateY(-5px); box-shadow:5px 10px 16px #0009; }
+        .book-title { font-family:Georgia,"PingFang TC",serif; font-size:13px; line-height:1.5; text-align:center; color:#e4d4bc; margin-top:12px; min-height:3em; width:100%; overflow-wrap:anywhere; }
+        .fallback-cover { width:75%; height:90%; background-size:cover; border-radius:3px; display:grid; place-items:center; padding:8px; box-sizing:border-box; text-align:center; color:#f4e5c7; box-shadow:3px 5px 10px #0008; }
+        .shelf-board { display:none; }
         .book:focus-visible { outline:2px solid var(--gold-bright); outline-offset:3px; }
-        @media(max-width:800px) { .books-row { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; } }
+        @media(max-width:800px) { .collection-center{padding:0 12px 60px;} .shelf{padding:0 12px;} .books-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px;} .cover-stage{height:clamp(90px,36vw,190px);} .book{padding-top:18px;} .book-title{font-size:12px;} .book::after{left:-6px;right:-6px;} }
         </style>
 </head>
 <body>
@@ -281,15 +290,15 @@
             // 隨機外觀邏輯保持不變
             const bg = bookBackgrounds[Math.floor(Math.random() * bookBackgrounds.length)];
             
-            bookEl.style.backgroundImage = `url('${bg}')`;
-            const title = document.createElement('div'); title.className = 'spine-text'; title.textContent = book.title; bookEl.appendChild(title);
+            const stage = document.createElement('div'); stage.className = 'cover-stage';
+            const title = document.createElement('div'); title.className = 'book-title'; title.textContent = book.title;
+            bookEl.append(stage, title);
             bookEl.tabIndex = 0; bookEl.setAttribute('role','button'); bookEl.setAttribute('aria-label', book.title);
+            const fallback = () => { const f = document.createElement('div'); f.className = 'fallback-cover'; f.style.backgroundImage = `url('${bg}')`; f.textContent = book.title; stage.replaceChildren(f); };
             if (book.cover) {
-                const cover = document.createElement('img'); cover.className = 'book-cover'; cover.alt = ''; cover.loading = 'lazy'; cover.draggable = false;
-                cover.onload = () => bookEl.classList.add('has-cover');
-                cover.onerror = () => { cover.remove(); bookEl.classList.remove('has-cover'); };
-                bookEl.prepend(cover); cover.src = book.cover;
-            }
+                const cover = document.createElement('img'); cover.className = 'book-cover'; cover.alt = book.title; cover.loading = 'lazy'; cover.draggable = false;
+                cover.onerror = fallback; stage.appendChild(cover); cover.src = book.cover;
+            } else fallback();
             bookEl.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openModal(yearBooks,index); } });
             
             // 點擊時開啟該排序後的陣列
