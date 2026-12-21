@@ -167,28 +167,21 @@
             #m-cover { height: 120px !important; }
         }
 
-        .view-switch { display:flex; justify-content:flex-end; gap:6px; max-width:1200px; margin:0 auto; padding:0 20px; }
-        .view-switch button { background:#241b16; color:var(--gold-text); border:1px solid #967447; border-radius:6px; padding:9px 15px; cursor:pointer; font:inherit; }
-        .view-switch button[aria-pressed="true"] { background:var(--gold-text); color:#241b16; }
-        .book { isolation:isolate; }
-        .book-cover { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-1; pointer-events:none; }
-        .book.has-cover::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,.25),rgba(0,0,0,.5)); z-index:-1; pointer-events:none; }
-        .book .spine-text { text-shadow:0 1px 4px #000,0 0 8px #000; }
-        .cover-mode .books-row { height:auto; min-height:260px; flex-wrap:wrap; overflow:visible; gap:14px; padding:20px 5px 5px; cursor:default; align-items:flex-end; }
-        .cover-mode .book { width:145px !important; height:218px !important; }
-        .cover-mode .book-cover { object-fit:contain; background:#211a16; }
-        .cover-mode .book.has-cover::after, .cover-mode .book.has-cover .spine-text { display:none; }
-        .cover-preview { position:fixed; z-index:1500; width:160px; padding:6px; background:#211a16; border:1px solid #967447; border-radius:5px; box-shadow:0 8px 24px #0009; pointer-events:none; }
-        .cover-preview img { display:block; width:100%; max-height:240px; object-fit:contain; }
-        .book:focus-visible { outline:2px solid var(--gold-bright); outline-offset:-2px; }
-        @media(max-width:800px) { .cover-mode .books-row { gap:10px; min-height:0; } .cover-mode .book { width:calc((100% - 20px)/3) !important; height:auto !important; aspect-ratio:2/3; } .view-switch { justify-content:center; } }
-    </style>
+        /* 統一封面展示 */
+        .books-row { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:18px; height:auto; padding:12px 5px 8px; overflow:visible; cursor:default; align-items:end; }
+        .book { width:100%; aspect-ratio:2/3; height:auto; isolation:isolate; background-color:#241b16; }
+        .book:hover { transform:translateY(-5px); }
+        .book-cover { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#211a16; pointer-events:none; }
+        .book.has-cover .spine-text { display:none; }
+        .book .spine-text { writing-mode:horizontal-tb; padding:12px; max-height:none; word-break:normal; }
+        .book:focus-visible { outline:2px solid var(--gold-bright); outline-offset:3px; }
+        @media(max-width:800px) { .books-row { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; } }
+        </style>
 </head>
 <body>
 
     <h1>PRIVATE LIBRARY</h1>
 
-    <div class="view-switch" role="group" aria-label="書架顯示模式"><button id="spine-mode" aria-pressed="true" onclick="setView('spine')">書脊模式</button><button id="cover-mode" aria-pressed="false" onclick="setView('cover')">封面模式</button></div>
     <div class="collection-center" id="main-bookshelf"></div>
 
     <div id="book-modal" class="modal">
@@ -231,30 +224,6 @@
             'https://raw.githubusercontent.com/may90358/my-bookshelf/refs/heads/main/images/book_bg7.png'
         ];
 
-        let viewMode = 'spine';
-        try { if(localStorage.getItem('bookshelf-view') === 'cover') viewMode = 'cover'; } catch(e) {}
-        let preview = null;
-        function hidePreview() { if(preview) { preview.remove(); preview = null; } }
-        function setView(mode) {
-            hidePreview(); viewMode = mode;
-            document.body.classList.toggle('cover-mode', mode === 'cover');
-            document.getElementById('spine-mode').setAttribute('aria-pressed', String(mode === 'spine'));
-            document.getElementById('cover-mode').setAttribute('aria-pressed', String(mode === 'cover'));
-            try { localStorage.setItem('bookshelf-view', mode); } catch(e) {}
-        }
-        function showPreview(el, src) {
-            if(viewMode !== 'spine' || !el.classList.contains('has-cover') || !matchMedia('(hover: hover)').matches) return;
-            hidePreview();
-            const box = document.createElement('div'); box.className = 'cover-preview';
-            const img = document.createElement('img'); img.src = src; img.alt = ''; box.appendChild(img);
-            document.body.appendChild(box); preview = box;
-            const r = el.getBoundingClientRect();
-            box.style.left = Math.max(8, Math.min(innerWidth - 182, r.right + 8)) + 'px';
-            box.style.top = Math.max(8, Math.min(innerHeight - 260, r.top - 20)) + 'px';
-        }
-        window.addEventListener('scroll', hidePreview, true);
-        window.addEventListener('resize', hidePreview);
-        setView(viewMode);
         let allBooks = [];
         let currentYearBooks = [];
         let currentIdx = -1;
@@ -268,7 +237,7 @@
         allBooks = data; 
         
         renderBookshelf();
-        enableDragScroll();
+
     } catch (e) { 
         console.error("Load Error", e); 
     }
@@ -311,21 +280,15 @@
             
             // 隨機外觀邏輯保持不變
             const bg = bookBackgrounds[Math.floor(Math.random() * bookBackgrounds.length)];
-            const h = 210 + Math.floor(Math.random() * 30);
-            const w = book.title.length > 8 ? 85 : 58;
             
             bookEl.style.backgroundImage = `url('${bg}')`;
-            bookEl.style.height = `${h}px`;
-            bookEl.style.width = `${w}px`;
             const title = document.createElement('div'); title.className = 'spine-text'; title.textContent = book.title; bookEl.appendChild(title);
             bookEl.tabIndex = 0; bookEl.setAttribute('role','button'); bookEl.setAttribute('aria-label', book.title);
             if (book.cover) {
                 const cover = document.createElement('img'); cover.className = 'book-cover'; cover.alt = ''; cover.loading = 'lazy'; cover.draggable = false;
                 cover.onload = () => bookEl.classList.add('has-cover');
-                cover.onerror = () => { cover.remove(); bookEl.classList.remove('has-cover'); hidePreview(); };
+                cover.onerror = () => { cover.remove(); bookEl.classList.remove('has-cover'); };
                 bookEl.prepend(cover); cover.src = book.cover;
-                bookEl.addEventListener('mouseenter', () => showPreview(bookEl, book.cover));
-                bookEl.addEventListener('mouseleave', hidePreview);
             }
             bookEl.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openModal(yearBooks,index); } });
             
@@ -337,7 +300,7 @@
 }
 
         function openModal(booksArray, index) {
-            hidePreview();
+           
             currentYearBooks = booksArray;
             currentIdx = index;
             updateModalContent();
@@ -398,24 +361,6 @@
             document.body.style.overflow = 'auto';
         }
 
-        function enableDragScroll() {
-            const sliders = document.querySelectorAll('.books-row');
-            sliders.forEach(slider => {
-                let isDown = false, startX, scrollLeft;
-                slider.addEventListener('mousedown', (e) => {
-                    isDown = true; startX = e.pageX - slider.offsetLeft; scrollLeft = slider.scrollLeft;
-                });
-                slider.addEventListener('mouseleave', () => isDown = false);
-                slider.addEventListener('mouseup', () => isDown = false);
-                slider.addEventListener('mousemove', (e) => {
-                    if (!isDown || viewMode === 'cover') return;
-                    e.preventDefault();
-                    const x = e.pageX - slider.offsetLeft;
-                    slider.scrollLeft = scrollLeft - (x - startX) * 2;
-                });
-            });
-        }
-        
         window.onclick = (e) => { if (e.target.className === 'modal') closeModal(); }
         init();
     </script>
